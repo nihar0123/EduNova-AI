@@ -1,36 +1,39 @@
-import { NextRequest, NextResponse } from "next/server";
-import { explainTopic } from "@/lib/aiClient";
+import Groq from "groq-sdk";
+import { NextResponse } from "next/server";
 
-export async function POST(request: NextRequest) {
+const groq = new Groq({
+  apiKey: process.env.GROQ_API_KEY,
+});
+
+export async function POST(req: Request) {
   try {
-    const body = await request.json();
-    const { topic } = body;
+    const { topic } = await req.json();
 
-    if (!topic || typeof topic !== "string" || topic.trim().length === 0) {
+    if (!topic) {
       return NextResponse.json(
-        { error: "Please enter a topic to continue." },
+        { error: "Please enter a topic" },
         { status: 400 }
       );
     }
 
-    if (topic.trim().length > 200) {
-      return NextResponse.json(
-        { error: "Topic is too long. Please keep it under 200 characters." },
-        { status: 400 }
-      );
-    }
+    const completion = await groq.chat.completions.create({
+      model: "llama-3.1-8b-instant",
+      messages: [
+        {
+          role: "user",
+          content: `Explain the topic "${topic}" in simple terms for a student.`,
+        },
+      ],
+    });
 
-    const explanation = await explainTopic(topic.trim());
+    const explanation = completion.choices[0].message.content;
 
     return NextResponse.json({ explanation });
+
   } catch (error) {
-    console.error("Explain API error:", error);
-
-    const message =
-      error instanceof Error ? error.message : "Something went wrong.";
-
+    console.error(error);
     return NextResponse.json(
-      { error: `Failed to generate explanation. ${message}` },
+      { error: "Failed to generate explanation" },
       { status: 500 }
     );
   }
